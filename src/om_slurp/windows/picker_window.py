@@ -2,6 +2,8 @@
 
 Displays a screenshot fullscreen and shows a magnifier overlay
 that follows the cursor for precise color picking.
+
+Handles HiDPI displays by scaling coordinates appropriately.
 """
 import gi
 gi.require_version('Gtk', '4.0')
@@ -9,7 +11,29 @@ from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
 from PIL import Image
 from typing import Optional, Callable
-import io
+import subprocess
+import json
+
+
+def get_display_scale() -> float:
+    """Get the display scale factor from Hyprland."""
+    try:
+        result = subprocess.run(
+            ["hyprctl", "monitors", "-j"],
+            capture_output=True,
+            text=True,
+        )
+        if result.returncode == 0:
+            monitors = json.loads(result.stdout)
+            for mon in monitors:
+                if mon.get("focused", False):
+                    return float(mon.get("scale", 1.0))
+            # Return first monitor's scale if none focused
+            if monitors:
+                return float(monitors[0].get("scale", 1.0))
+    except Exception:
+        pass
+    return 1.0
 
 
 class PickerWindow(Gtk.Window):
@@ -18,6 +42,9 @@ class PickerWindow(Gtk.Window):
     Displays a screenshot fullscreen. User moves mouse to select
     a pixel, with a magnifier overlay showing zoomed pixels.
     Click to pick, Escape to cancel.
+
+    Handles HiDPI by scaling the screenshot to logical coordinates
+    and mapping mouse coordinates back to native resolution.
     """
 
     def __init__(
@@ -32,8 +59,8 @@ class PickerWindow(Gtk.Window):
         """Initialize picker window.
 
         Args:
-            screenshot: PIL Image to pick from.
-            on_pick: Callback when color is picked (window, x, y).
+            screenshot: PIL Image to pick from (at native resolution).
+            on_pick: Callback when color is picked (window, x, y) - coords are native.
             on_cancel: Callback when picking is cancelled.
             zoom: Magnifier zoom level.
             grid_size: Magnifier grid size (must be odd).
@@ -47,12 +74,29 @@ class PickerWindow(Gtk.Window):
         self.zoom = zoom
         self.grid_size = grid_size
 
-        # Current cursor position
+        # Get display scale factor for HiDPI handling
+        self.scale_factor = get_display_scale()
+
+        # Calculate logical dimensions
+        self.logical_width = int(screenshot.width / self.scale_factor)
+        self.logical_height = int(screenshot.height / self.scale_factor)
+
+        # Current cursor position (in NATIVE coordinates for pixel sampling)
         self.cursor_x = 0
         self.cursor_y = 0
 
-        # Convert PIL image to GdkPixbuf for display
-        self.pixbuf = self._pil_to_pixbuf(screenshot)
+        # Current cursor position in logical coordinates (for drawing)
+        self.cursor_logical_x = 0
+        self.cursor_logical_y = 0
+
+        # Scale screenshot to logical size for display
+        self.display_image = screenshot.resize(
+            (self.logical_width, self.logical_height),
+            Image.Resampling.LANCZOS
+        )
+
+        # Convert to pixbuf for display
+        self.pixbuf = self._pil_to_pixbuf(self.display_image)
 
         # Window setup - fullscreen, no decorations
         self.set_decorated(False)
@@ -102,16 +146,29 @@ class PickerWindow(Gtk.Window):
         )
 
     def _on_motion(self, controller, x, y):
-        """Handle mouse motion."""
+        """Handle mouse motion - x, y are in logical coordinates."""
+        # Store logical coordinates for drawing
+        self.cursor_logical_x = int(x)
+        self.cursor_logical_y = int(y)
+
+        # Convert to native coordinates for pixel sampling
+        native_x = int(x * self.scale_factor)
+        native_y = int(y * self.scale_factor)
+
         # Clamp to image bounds
-        self.cursor_x = max(0, min(int(x), self.screenshot.width - 1))
-        self.cursor_y = max(0, min(int(y), self.screenshot.height - 1))
+        self.cursor_x = max(0, min(native_x, self.screenshot.width - 1))
+        self.cursor_y = max(0, min(native_y, self.screenshot.height - 1))
+
         self.drawing_area.queue_draw()
 
     def _on_click(self, gesture, n_press, x, y):
-        """Handle mouse click - pick color."""
-        px = max(0, min(int(x), self.screenshot.width - 1))
-        py = max(0, min(int(y), self.screenshot.height - 1))
+        """Handle mouse click - pick color at native coordinates."""
+        native_x = int(x * self.scale_factor)
+        native_y = int(y * self.scale_factor)
+
+        px = max(0, min(native_x, self.screenshot.width - 1))
+        py = max(0, min(native_y, self.screenshot.height - 1))
+
         self.on_pick_callback(self, px, py)
 
     def _on_key_pressed(self, controller, keyval, keycode, state):
@@ -123,11 +180,12 @@ class PickerWindow(Gtk.Window):
 
     def _draw(self, area, cr, width, height):
         """Draw the screenshot and magnifier overlay."""
-        # Draw screenshot
+        # Draw scaled screenshot
         Gdk.cairo_set_source_pixbuf(cr, self.pixbuf, 0, 0)
         cr.paint()
 
-        # Draw magnifier
+        # Draw magnifier (uses logical coordinates for position,
+        # but samples from native screenshot for accurate colors)
         self._draw_magnifier(cr, width, height)
 
     def _draw_magnifier(self, cr, width, height):
@@ -135,17 +193,16 @@ class PickerWindow(Gtk.Window):
         half = self.grid_size // 2
         mag_size = self.grid_size * self.zoom
 
-        # Position magnifier - offset from cursor
-        # Try bottom-right, but flip if near edge
+        # Position magnifier in logical coordinates
         offset = 20
-        mag_x = self.cursor_x + offset
-        mag_y = self.cursor_y + offset
+        mag_x = self.cursor_logical_x + offset
+        mag_y = self.cursor_logical_y + offset
 
         # Flip if would go off screen
         if mag_x + mag_size > width:
-            mag_x = self.cursor_x - offset - mag_size
+            mag_x = self.cursor_logical_x - offset - mag_size
         if mag_y + mag_size > height:
-            mag_y = self.cursor_y - offset - mag_size
+            mag_y = self.cursor_logical_y - offset - mag_size
 
         # Clamp to screen
         mag_x = max(0, min(mag_x, width - mag_size))
@@ -156,13 +213,14 @@ class PickerWindow(Gtk.Window):
         cr.rectangle(mag_x - 2, mag_y - 2, mag_size + 4, mag_size + 4)
         cr.fill()
 
-        # Draw magnified pixels
+        # Draw magnified pixels - sample from NATIVE resolution screenshot
         for dy in range(-half, half + 1):
             for dx in range(-half, half + 1):
+                # Sample at native coordinates
                 px = self.cursor_x + dx
                 py = self.cursor_y + dy
 
-                # Get pixel color
+                # Get pixel color from native screenshot
                 if 0 <= px < self.screenshot.width and 0 <= py < self.screenshot.height:
                     pixel = self.screenshot.getpixel((px, py))
                     if isinstance(pixel, int):
@@ -172,11 +230,10 @@ class PickerWindow(Gtk.Window):
                 else:
                     r, g, b = 64, 64, 64
 
-                # Calculate position in magnifier
+                # Draw at logical position
                 cell_x = mag_x + (dx + half) * self.zoom
                 cell_y = mag_y + (dy + half) * self.zoom
 
-                # Draw pixel
                 cr.set_source_rgb(r / 255.0, g / 255.0, b / 255.0)
                 cr.rectangle(cell_x, cell_y, self.zoom, self.zoom)
                 cr.fill()
@@ -186,10 +243,8 @@ class PickerWindow(Gtk.Window):
         cr.set_line_width(1)
         for i in range(self.grid_size + 1):
             pos = i * self.zoom
-            # Vertical
             cr.move_to(mag_x + pos + 0.5, mag_y)
             cr.line_to(mag_x + pos + 0.5, mag_y + mag_size)
-            # Horizontal
             cr.move_to(mag_x, mag_y + pos + 0.5)
             cr.line_to(mag_x + mag_size, mag_y + pos + 0.5)
         cr.stroke()
@@ -198,13 +253,11 @@ class PickerWindow(Gtk.Window):
         center_x = mag_x + half * self.zoom
         center_y = mag_y + half * self.zoom
 
-        # White outer border
         cr.set_source_rgba(1, 1, 1, 0.9)
         cr.set_line_width(2)
         cr.rectangle(center_x + 1, center_y + 1, self.zoom - 2, self.zoom - 2)
         cr.stroke()
 
-        # Black inner border
         cr.set_source_rgba(0, 0, 0, 0.8)
         cr.set_line_width(1)
         cr.rectangle(center_x + 2.5, center_y + 2.5, self.zoom - 5, self.zoom - 5)
@@ -216,50 +269,32 @@ class PickerWindow(Gtk.Window):
         cr.rectangle(mag_x, mag_y, mag_size, mag_size)
         cr.stroke()
 
-        # Draw crosshair at actual cursor position
-        cr.set_source_rgba(1, 1, 1, 0.8)
-        cr.set_line_width(1)
+        # Draw crosshair at logical cursor position
+        cx = self.cursor_logical_x
+        cy = self.cursor_logical_y
 
-        # Horizontal line
-        cr.move_to(self.cursor_x - 10, self.cursor_y + 0.5)
-        cr.line_to(self.cursor_x - 3, self.cursor_y + 0.5)
-        cr.move_to(self.cursor_x + 4, self.cursor_y + 0.5)
-        cr.line_to(self.cursor_x + 11, self.cursor_y + 0.5)
-
-        # Vertical line
-        cr.move_to(self.cursor_x + 0.5, self.cursor_y - 10)
-        cr.line_to(self.cursor_x + 0.5, self.cursor_y - 3)
-        cr.move_to(self.cursor_x + 0.5, self.cursor_y + 4)
-        cr.line_to(self.cursor_x + 0.5, self.cursor_y + 11)
-
-        cr.stroke()
-
-        # Black outline for crosshair
+        # Black outline
         cr.set_source_rgba(0, 0, 0, 0.6)
         cr.set_line_width(3)
-
-        cr.move_to(self.cursor_x - 10, self.cursor_y + 0.5)
-        cr.line_to(self.cursor_x - 3, self.cursor_y + 0.5)
-        cr.move_to(self.cursor_x + 4, self.cursor_y + 0.5)
-        cr.line_to(self.cursor_x + 11, self.cursor_y + 0.5)
-        cr.move_to(self.cursor_x + 0.5, self.cursor_y - 10)
-        cr.line_to(self.cursor_x + 0.5, self.cursor_y - 3)
-        cr.move_to(self.cursor_x + 0.5, self.cursor_y + 4)
-        cr.line_to(self.cursor_x + 0.5, self.cursor_y + 11)
-
+        cr.move_to(cx - 10, cy + 0.5)
+        cr.line_to(cx - 3, cy + 0.5)
+        cr.move_to(cx + 4, cy + 0.5)
+        cr.line_to(cx + 11, cy + 0.5)
+        cr.move_to(cx + 0.5, cy - 10)
+        cr.line_to(cx + 0.5, cy - 3)
+        cr.move_to(cx + 0.5, cy + 4)
+        cr.line_to(cx + 0.5, cy + 11)
         cr.stroke()
 
-        # Redraw white on top
+        # White crosshair
         cr.set_source_rgba(1, 1, 1, 0.9)
         cr.set_line_width(1)
-
-        cr.move_to(self.cursor_x - 10, self.cursor_y + 0.5)
-        cr.line_to(self.cursor_x - 3, self.cursor_y + 0.5)
-        cr.move_to(self.cursor_x + 4, self.cursor_y + 0.5)
-        cr.line_to(self.cursor_x + 11, self.cursor_y + 0.5)
-        cr.move_to(self.cursor_x + 0.5, self.cursor_y - 10)
-        cr.line_to(self.cursor_x + 0.5, self.cursor_y - 3)
-        cr.move_to(self.cursor_x + 0.5, self.cursor_y + 4)
-        cr.line_to(self.cursor_x + 0.5, self.cursor_y + 11)
-
+        cr.move_to(cx - 10, cy + 0.5)
+        cr.line_to(cx - 3, cy + 0.5)
+        cr.move_to(cx + 4, cy + 0.5)
+        cr.line_to(cx + 11, cy + 0.5)
+        cr.move_to(cx + 0.5, cy - 10)
+        cr.line_to(cx + 0.5, cy - 3)
+        cr.move_to(cx + 0.5, cy + 4)
+        cr.line_to(cx + 0.5, cy + 11)
         cr.stroke()
