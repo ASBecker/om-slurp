@@ -21,13 +21,9 @@ class TestCopy:
         result = clipboard.copy("test text")
         assert result is True
 
-    def test_returns_false_on_failure(self, fp, clipboard):
-        """Test error handling."""
-        fp.register(
-            [clipboard.wl_copy_path, "test"],
-            returncode=1,
-        )
-
+    def test_returns_false_when_wl_copy_not_found(self, clipboard):
+        """Test error handling when wl-copy is not installed."""
+        clipboard.wl_copy_path = "/nonexistent/wl-copy"
         result = clipboard.copy("test")
         assert result is False
 
