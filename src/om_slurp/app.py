@@ -30,6 +30,7 @@ class OmSlurpApplication(Gtk.Application):
         self.win = None
         self.picker_window = None
         self._pick_mode = False  # --pick command line mode
+        self._quit_after_pick = False  # --quit flag
 
         # Command line options
         self.add_main_option(
@@ -38,6 +39,14 @@ class OmSlurpApplication(Gtk.Application):
             GLib.OptionFlags.NONE,
             GLib.OptionArg.NONE,
             "Pick a color immediately",
+            None,
+        )
+        self.add_main_option(
+            "quit",
+            ord("q"),
+            GLib.OptionFlags.NONE,
+            GLib.OptionArg.NONE,
+            "Quit after picking (use with --pick)",
             None,
         )
 
@@ -74,8 +83,9 @@ class OmSlurpApplication(Gtk.Application):
         options = command_line.get_options_dict()
 
         if options.contains("pick"):
-            # Pick mode: pick immediately, then quit
+            # Pick mode: pick immediately
             self._pick_mode = True
+            self._quit_after_pick = options.contains("quit")
             self.activate()
             # Hide main window in pick mode
             if self.win:
@@ -140,22 +150,26 @@ class OmSlurpApplication(Gtk.Application):
             if self.config.auto_copy:
                 self.clipboard.copy_color(color, self.config.default_format)
 
-            # Update main window if visible
+            # Update main window
             if self.win:
                 self.win.set_current_color(color)
-                if not self._pick_mode:
-                    self.win.present()
 
-            # In pick mode, quit after brief delay to show notification
-            if self._pick_mode:
+            # In pick mode with -q flag, quit after brief delay
+            if self._pick_mode and self._quit_after_pick:
                 print(f"Picked: {color.format_as(self.config.default_format)}")
                 GLib.timeout_add(100, self.quit)
+            else:
+                # Show main window
+                if self.win:
+                    self.win.set_visible(True)
+                    self.win.present()
 
         except Exception as e:
             print(f"Error picking color: {e}", file=sys.stderr)
             import traceback
             traceback.print_exc()
             if self.win:
+                self.win.set_visible(True)
                 self.win.present()
 
     def _on_pick_cancelled(self, picker_window):
@@ -163,11 +177,12 @@ class OmSlurpApplication(Gtk.Application):
         picker_window.close()
         self.picker_window = None
 
-        if self._pick_mode:
-            # Quit if in pick mode
+        if self._pick_mode and self._quit_after_pick:
+            # Quit if in pick mode with -q flag
             self.quit()
         elif self.win:
-            # Show main window again
+            # Show main window
+            self.win.set_visible(True)
             self.win.present()
 
     def set_format(self, fmt: str):
