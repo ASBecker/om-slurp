@@ -189,29 +189,45 @@ class PickerWindow(Gtk.Window):
         self._draw_magnifier(cr, width, height)
 
     def _draw_magnifier(self, cr, width, height):
-        """Draw the magnifier overlay near cursor."""
+        """Draw the magnifier overlay near cursor with color preview bar."""
         half = self.grid_size // 2
-        mag_size = self.grid_size * self.zoom
+
+        # Use larger pixels (~2x area = 1.4x linear size)
+        effective_zoom = int(self.zoom * 1.4)
+        mag_size = self.grid_size * effective_zoom
+
+        # Color bar dimensions (same width, 1/3 height)
+        bar_height = mag_size // 3
+        total_height = mag_size + bar_height + 2  # +2 for gap
 
         # Position magnifier in logical coordinates
         offset = 20
         mag_x = self.cursor_logical_x + offset
         mag_y = self.cursor_logical_y + offset
 
-        # Flip if would go off screen
+        # Flip if would go off screen (account for total height including bar)
         if mag_x + mag_size > width:
             mag_x = self.cursor_logical_x - offset - mag_size
-        if mag_y + mag_size > height:
-            mag_y = self.cursor_logical_y - offset - mag_size
+        if mag_y + total_height > height:
+            mag_y = self.cursor_logical_y - offset - total_height
 
         # Clamp to screen
         mag_x = max(0, min(mag_x, width - mag_size))
-        mag_y = max(0, min(mag_y, height - mag_size))
+        mag_y = max(0, min(mag_y, height - total_height))
 
         # Draw magnifier background
         cr.set_source_rgb(0.1, 0.1, 0.1)
         cr.rectangle(mag_x - 2, mag_y - 2, mag_size + 4, mag_size + 4)
         cr.fill()
+
+        # Get center pixel color for the preview bar
+        center_r, center_g, center_b = 128, 128, 128
+        if 0 <= self.cursor_x < self.screenshot.width and 0 <= self.cursor_y < self.screenshot.height:
+            pixel = self.screenshot.getpixel((self.cursor_x, self.cursor_y))
+            if isinstance(pixel, int):
+                center_r, center_g, center_b = pixel, pixel, pixel
+            else:
+                center_r, center_g, center_b = pixel[0], pixel[1], pixel[2]
 
         # Draw magnified pixels - sample from NATIVE resolution screenshot
         for dy in range(-half, half + 1):
@@ -231,18 +247,18 @@ class PickerWindow(Gtk.Window):
                     r, g, b = 64, 64, 64
 
                 # Draw at logical position
-                cell_x = mag_x + (dx + half) * self.zoom
-                cell_y = mag_y + (dy + half) * self.zoom
+                cell_x = mag_x + (dx + half) * effective_zoom
+                cell_y = mag_y + (dy + half) * effective_zoom
 
                 cr.set_source_rgb(r / 255.0, g / 255.0, b / 255.0)
-                cr.rectangle(cell_x, cell_y, self.zoom, self.zoom)
+                cr.rectangle(cell_x, cell_y, effective_zoom, effective_zoom)
                 cr.fill()
 
         # Draw grid lines
         cr.set_source_rgba(0, 0, 0, 0.4)
         cr.set_line_width(1)
         for i in range(self.grid_size + 1):
-            pos = i * self.zoom
+            pos = i * effective_zoom
             cr.move_to(mag_x + pos + 0.5, mag_y)
             cr.line_to(mag_x + pos + 0.5, mag_y + mag_size)
             cr.move_to(mag_x, mag_y + pos + 0.5)
@@ -250,23 +266,42 @@ class PickerWindow(Gtk.Window):
         cr.stroke()
 
         # Highlight center pixel
-        center_x = mag_x + half * self.zoom
-        center_y = mag_y + half * self.zoom
+        center_x = mag_x + half * effective_zoom
+        center_y = mag_y + half * effective_zoom
 
         cr.set_source_rgba(1, 1, 1, 0.9)
         cr.set_line_width(2)
-        cr.rectangle(center_x + 1, center_y + 1, self.zoom - 2, self.zoom - 2)
+        cr.rectangle(center_x + 1, center_y + 1, effective_zoom - 2, effective_zoom - 2)
         cr.stroke()
 
         cr.set_source_rgba(0, 0, 0, 0.8)
         cr.set_line_width(1)
-        cr.rectangle(center_x + 2.5, center_y + 2.5, self.zoom - 5, self.zoom - 5)
+        cr.rectangle(center_x + 2.5, center_y + 2.5, effective_zoom - 5, effective_zoom - 5)
         cr.stroke()
 
         # Draw magnifier border
         cr.set_source_rgb(0.3, 0.3, 0.3)
         cr.set_line_width(2)
         cr.rectangle(mag_x, mag_y, mag_size, mag_size)
+        cr.stroke()
+
+        # Draw color preview bar below the magnifier
+        bar_y = mag_y + mag_size + 2
+
+        # Bar background (dark border)
+        cr.set_source_rgb(0.1, 0.1, 0.1)
+        cr.rectangle(mag_x - 2, bar_y - 2, mag_size + 4, bar_height + 4)
+        cr.fill()
+
+        # Fill with center pixel color
+        cr.set_source_rgb(center_r / 255.0, center_g / 255.0, center_b / 255.0)
+        cr.rectangle(mag_x, bar_y, mag_size, bar_height)
+        cr.fill()
+
+        # Bar border
+        cr.set_source_rgb(0.3, 0.3, 0.3)
+        cr.set_line_width(2)
+        cr.rectangle(mag_x, bar_y, mag_size, bar_height)
         cr.stroke()
 
         # Draw crosshair at logical cursor position
