@@ -28,6 +28,8 @@ class OmSlurpApplication(Gtk.Application):
         # Current state
         self.current_color: Color | None = None
         self.win = None
+        self.picker_window = None
+        self._pick_mode = False  # --pick command line mode
 
         # Command line options
         self.add_main_option(
@@ -72,38 +74,101 @@ class OmSlurpApplication(Gtk.Application):
         options = command_line.get_options_dict()
 
         if options.contains("pick"):
-            # Pick mode: activate, pick, then quit
+            # Pick mode: pick immediately, then quit
+            self._pick_mode = True
             self.activate()
-            GLib.idle_add(self._pick_and_quit)
+            # Hide main window in pick mode
+            if self.win:
+                self.win.hide()
+            GLib.idle_add(self._start_pick)
         else:
             self.activate()
 
         return 0
 
-    def _pick_and_quit(self):
-        """Pick a color and quit (for --pick mode)."""
+    def _start_pick(self):
+        """Start the picking process."""
         self._on_pick(None, None)
-        # Keep window visible briefly to show result
-        GLib.timeout_add(1500, self.quit)
         return False
 
     def _on_pick(self, action, param):
-        """Handle pick action - capture color from screen."""
+        """Handle pick action - show fullscreen picker with magnifier."""
         try:
-            color = self.picker.pick_color_interactive()
-            if color:
-                self.current_color = color
-                self.config.add_recent_color(color.hex)
-                self.config.save()
+            # Take screenshot first
+            screenshot = self.picker.capture_full_screen()
 
-                if self.config.auto_copy:
-                    self.clipboard.copy_color(color, self.config.default_format)
+            # Hide main window during pick
+            if self.win:
+                self.win.hide()
 
-                if self.win:
-                    self.win.set_current_color(color)
+            # Show fullscreen picker with magnifier
+            from .windows.picker_window import PickerWindow
+
+            self.picker_window = PickerWindow(
+                screenshot=screenshot,
+                on_pick=self._on_color_picked,
+                on_cancel=self._on_pick_cancelled,
+                zoom=self.config.magnifier_zoom,
+                grid_size=self.config.magnifier_size,
+                application=self,
+            )
+            self.picker_window.present()
+
+        except Exception as e:
+            print(f"Error starting picker: {e}", file=sys.stderr)
+            import traceback
+            traceback.print_exc()
+            # Show main window again on error
+            if self.win:
+                self.win.present()
+
+    def _on_color_picked(self, picker_window, x: int, y: int):
+        """Handle color pick from picker window."""
+        try:
+            # Get color from screenshot
+            color = self.picker.pick_color_at(x, y, picker_window.screenshot)
+
+            # Close picker window
+            picker_window.close()
+            self.picker_window = None
+
+            # Store and process the color
+            self.current_color = color
+            self.config.add_recent_color(color.hex)
+            self.config.save()
+
+            if self.config.auto_copy:
+                self.clipboard.copy_color(color, self.config.default_format)
+
+            # Update main window if visible
+            if self.win:
+                self.win.set_current_color(color)
+                if not self._pick_mode:
+                    self.win.present()
+
+            # In pick mode, quit after brief delay to show notification
+            if self._pick_mode:
+                print(f"Picked: {color.format_as(self.config.default_format)}")
+                GLib.timeout_add(100, self.quit)
 
         except Exception as e:
             print(f"Error picking color: {e}", file=sys.stderr)
+            import traceback
+            traceback.print_exc()
+            if self.win:
+                self.win.present()
+
+    def _on_pick_cancelled(self, picker_window):
+        """Handle pick cancellation."""
+        picker_window.close()
+        self.picker_window = None
+
+        if self._pick_mode:
+            # Quit if in pick mode
+            self.quit()
+        elif self.win:
+            # Show main window again
+            self.win.present()
 
     def set_format(self, fmt: str):
         """Change the default color format."""
