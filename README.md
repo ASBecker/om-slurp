@@ -1,41 +1,101 @@
 # om-slurp
 
-A Wayland color picker with magnifier for Hyprland.
+A GTK4 color picker for Wayland with magnifier, designed for Hyprland/Omarchy.
 
 ## Features
 
-- Screen color picker with magnifier
-- Multiple color formats (Hex, RGB, HSL, HSV, CMYK)
-- Color history
-- Clipboard integration via wl-copy
+- Fullscreen color picker with real-time magnifier overlay
+- HiDPI display support (auto-detects scale factor)
+- Multiple color formats: Hex, RGB, HSL, HSV, CMYK
+- Color history (recent picks saved)
+- Auto-copy to clipboard via wl-copy
+- Keyboard shortcut friendly
 
 ## Requirements
 
-- Python 3.11+
+**System packages:**
 - GTK4
-- grim, slurp (Wayland screen capture)
-- wl-clipboard
+- grim (Wayland screenshot)
+- wl-clipboard (wl-copy)
+
+**Python:**
+- Python 3.11+
+- PyGObject
+- Pillow
+
+On Arch Linux:
+```bash
+sudo pacman -S gtk4 python-gobject grim wl-clipboard python-pillow
+```
 
 ## Installation
 
 ```bash
+git clone https://github.com/ASBecker/om-slurp.git
+cd om-slurp
+
+# Install system-wide (recommended)
+pipx install .
+
+# Or with uv
+uv tool install .
+
+# Or for development
 uv sync
 ```
+
+This installs `om-slurp` to `~/.local/bin/`. Make sure it's in your `$PATH`.
 
 ## Usage
 
 ```bash
-# Launch GUI
+# Launch with GUI
 om-slurp
 
-# Pick color directly (headless)
+# Pick color and show window
 om-slurp --pick
+
+# Pick color and quit immediately
+om-slurp -pq
 ```
+
+### Command Line Options
+
+| Option | Short | Description |
+|--------|-------|-------------|
+| `--pick` | `-p` | Start picking immediately |
+| `--quit` | `-q` | Quit after picking (use with --pick) |
 
 ## Hyprland Configuration
 
-Add to `~/.config/hypr/hyprland.conf`:
+Add a keybinding to `~/.config/hypr/hyprland.conf`:
 
 ```conf
+# Pick color and show window
 bind = $mainMod SHIFT, C, exec, om-slurp --pick
 ```
+
+## Configuration
+
+Settings are stored in `~/.config/om-slurp/settings.json`:
+
+```json
+{
+  "default_format": "hex",
+  "auto_copy": true,
+  "magnifier_zoom": 8,
+  "magnifier_size": 11,
+  "recent_colors": []
+}
+```
+
+## How It Works
+
+1. Takes a fullscreen screenshot using `grim`
+2. Displays it fullscreen with a magnifier overlay following the cursor
+3. Click to pick a color, Escape to cancel
+4. Color is copied to clipboard and saved to history
+
+## License
+
+MIT License - see [LICENSE](LICENSE) for details.
