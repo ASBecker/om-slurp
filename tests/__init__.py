@@ -1,1 +1,1 @@
-"""Tests for om-slurp."""
+"""Tests for hyprslurp."""

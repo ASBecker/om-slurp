@@ -3,7 +3,7 @@ import pytest
 import json
 from pathlib import Path
 
-from om_slurp.core.config import Config
+from hyprslurp.core.config import Config
 
 
 @pytest.fixture

@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import List, Optional
 
 
-DEFAULT_CONFIG_DIR = Path.home() / ".config" / "om-slurp"
+DEFAULT_CONFIG_DIR = Path.home() / ".config" / "hyprslurp"
 DEFAULT_CONFIG_FILE = DEFAULT_CONFIG_DIR / "settings.json"
 
 
@@ -37,7 +37,7 @@ class Config:
         """Load configuration from file.
 
         Args:
-            path: Config file path. Defaults to ~/.config/om-slurp/settings.json
+            path: Config file path. Defaults to ~/.config/hyprslurp/settings.json
 
         Returns:
             Config instance with loaded or default values.
@@ -60,7 +60,7 @@ class Config:
         """Save configuration to file.
 
         Args:
-            path: Config file path. Defaults to ~/.config/om-slurp/settings.json
+            path: Config file path. Defaults to ~/.config/hyprslurp/settings.json
         """
         if path is None:
             path = DEFAULT_CONFIG_FILE

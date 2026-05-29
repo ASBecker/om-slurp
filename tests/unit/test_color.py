@@ -1,6 +1,6 @@
 """Tests for the Color class."""
 import pytest
-from om_slurp.core.color import Color
+from hyprslurp.core.color import Color
 
 
 class TestColorCreation:

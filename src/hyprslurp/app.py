@@ -1,4 +1,4 @@
-"""GTK4 Application class for om-slurp."""
+"""GTK4 Application class for hyprslurp."""
 import sys
 
 import gi
@@ -11,12 +11,12 @@ from .core.picker import ScreenPicker
 from .services.clipboard import ClipboardService
 
 
-class OmSlurpApplication(Gtk.Application):
-    """Main GTK4 application for om-slurp color picker."""
+class HyprslurpApplication(Gtk.Application):
+    """Main GTK4 application for hyprslurp color picker."""
 
     def __init__(self):
         super().__init__(
-            application_id="com.github.anton.om-slurp",
+            application_id="com.github.anton.hyprslurp",
             flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
         )
 

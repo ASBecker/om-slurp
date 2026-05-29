@@ -4,8 +4,8 @@ import shutil
 from PIL import Image
 from pathlib import Path
 
-from om_slurp.core.picker import ScreenPicker, ScreenCaptureError
-from om_slurp.core.color import Color
+from hyprslurp.core.picker import ScreenPicker, ScreenCaptureError
+from hyprslurp.core.color import Color
 
 
 @pytest.fixture

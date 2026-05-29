@@ -7,7 +7,7 @@ from PIL import Image
 @pytest.fixture
 def temp_config_dir(tmp_path) -> Path:
     """Create a temporary config directory."""
-    config_dir = tmp_path / ".config" / "om-slurp"
+    config_dir = tmp_path / ".config" / "hyprslurp"
     config_dir.mkdir(parents=True)
     return config_dir
 

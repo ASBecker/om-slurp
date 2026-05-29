@@ -12,7 +12,7 @@ class MainWindow(Gtk.ApplicationWindow):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        self.set_title("om-slurp")
+        self.set_title("hyprslurp")
         self.set_default_size(350, 400)
 
         self._setup_ui()
@@ -204,7 +204,7 @@ class MainWindow(Gtk.ApplicationWindow):
         swatch.set_draw_func(draw)
 
         # Store color for retrieval on activation
-        swatch._om_slurp_color = color
+        swatch._hyprslurp_color = color
         return swatch
 
     def _on_recent_color_activated(self, flowbox, child):
@@ -215,8 +215,8 @@ class MainWindow(Gtk.ApplicationWindow):
 
         # Get the drawing area from the flow box child
         swatch = child.get_child()
-        if hasattr(swatch, '_om_slurp_color'):
-            color = swatch._om_slurp_color
+        if hasattr(swatch, '_hyprslurp_color'):
+            color = swatch._hyprslurp_color
             app.current_color = color
             self.set_current_color(color)
             if app.config.auto_copy:

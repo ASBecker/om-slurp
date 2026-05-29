@@ -6,7 +6,7 @@ a display. Full GTK integration tests would need a headless compositor.
 import pytest
 from PIL import Image
 
-from om_slurp.windows.magnifier import MagnifierWindow, MagnifierController
+from hyprslurp.windows.magnifier import MagnifierWindow, MagnifierController
 
 
 @pytest.fixture

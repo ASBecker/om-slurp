@@ -1,4 +1,4 @@
-# om-slurp
+# hyprslurp
 
 A GTK4 color picker for Wayland with magnifier, designed for Hyprland/Omarchy.
 
@@ -31,8 +31,8 @@ sudo pacman -S gtk4 python-gobject grim wl-clipboard python-pillow
 ## Installation
 
 ```bash
-git clone https://github.com/ASBecker/om-slurp.git
-cd om-slurp
+git clone https://github.com/ASBecker/hyprslurp.git
+cd hyprslurp
 
 # Install system-wide (recommended)
 pipx install .
@@ -44,19 +44,19 @@ uv tool install .
 uv sync
 ```
 
-This installs `om-slurp` to `~/.local/bin/`. Make sure it's in your `$PATH`.
+This installs `hyprslurp` to `~/.local/bin/`. Make sure it's in your `$PATH`.
 
 ## Usage
 
 ```bash
 # Launch with GUI
-om-slurp
+hyprslurp
 
 # Pick color and show window
-om-slurp --pick
+hyprslurp --pick
 
 # Pick color and quit immediately
-om-slurp -pq
+hyprslurp -pq
 ```
 
 ### Command Line Options
@@ -72,12 +72,12 @@ Add a keybinding to `~/.config/hypr/hyprland.conf`:
 
 ```conf
 # Pick color and show window
-bind = $mainMod SHIFT, C, exec, om-slurp --pick
+bind = $mainMod SHIFT, C, exec, hyprslurp --pick
 ```
 
 ## Configuration
 
-Settings are stored in `~/.config/om-slurp/settings.json`:
+Settings are stored in `~/.config/hyprslurp/settings.json`:
 
 ```json
 {

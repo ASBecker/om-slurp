@@ -1,8 +1,8 @@
 """Tests for ClipboardService."""
 import pytest
 
-from om_slurp.services.clipboard import ClipboardService
-from om_slurp.core.color import Color
+from hyprslurp.services.clipboard import ClipboardService
+from hyprslurp.core.color import Color
 
 
 @pytest.fixture

@@ -1,5 +1,5 @@
 [project]
-name = "om-slurp"
+name = "hyprslurp"
 version = "0.1.0"
 description = "A Wayland color picker with magnifier for Hyprland"
 readme = "README.md"
@@ -19,14 +19,14 @@ dev = [
 ]
 
 [project.scripts]
-om-slurp = "om_slurp.__main__:main"
+hyprslurp = "hyprslurp.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/om_slurp"]
+packages = ["src/hyprslurp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -34,5 +34,5 @@ pythonpath = ["src"]
 addopts = "-v --tb=short"
 
 [tool.coverage.run]
-source = ["src/om_slurp"]
+source = ["src/hyprslurp"]
 branch = true
