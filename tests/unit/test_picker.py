@@ -1,4 +1,5 @@
 """Tests for the ScreenPicker class."""
+import json
 import pytest
 import shutil
 from PIL import Image
@@ -6,6 +7,11 @@ from pathlib import Path
 
 from hyprslurp.core.picker import ScreenPicker, ScreenCaptureError
 from hyprslurp.core.color import Color
+
+MULTI_MONITOR_JSON = json.dumps([
+    {"name": "eDP-1", "width": 2880, "height": 1920, "x": 0, "y": 0, "scale": 2.0, "focused": False},
+    {"name": "DP-3", "width": 1920, "height": 1200, "x": 1440, "y": 0, "scale": 1.0, "focused": True},
+])
 
 
 @pytest.fixture
@@ -61,6 +67,57 @@ class TestCaptureFullScreen:
 
         with pytest.raises(ScreenCaptureError, match="grim failed"):
             picker.capture_full_screen()
+
+
+class TestCaptureFullScreenMultiMonitor:
+    """Test capture_full_screen() on multi-monitor setups.
+
+    Bug: grim without -o captures all monitors stitched into one image.
+    The picker window fullscreens on one monitor and only shows the
+    top-left portion, which is always the first monitor (laptop),
+    regardless of which monitor the user is actually on.
+
+    Fix: detect the focused monitor and pass -o <name> to grim.
+    """
+
+    def test_captures_focused_monitor_only(self, fp, picker, sample_image):
+        """On multi-monitor, grim must be called with -o <focused_output>."""
+        path, _ = sample_image
+
+        # Mock hyprctl to report DP-3 as focused
+        fp.register(
+            ["hyprctl", "monitors", "-j"],
+            stdout=MULTI_MONITOR_JSON,
+        )
+
+        def copy_test_image(process):
+            shutil.copy(path, process.args[-1])
+
+        # Expect grim to be called with -o DP-3
+        fp.register(
+            [picker.grim_path, "-o", "DP-3", "-t", "png", fp.any()],
+            callback=copy_test_image,
+        )
+
+        result = picker.capture_full_screen()
+        assert isinstance(result, Image.Image)
+
+    def test_falls_back_without_hyprctl(self, fp, picker, sample_image):
+        """If hyprctl is unavailable, grim captures everything (graceful fallback)."""
+        path, _ = sample_image
+
+        def copy_test_image(process):
+            shutil.copy(path, process.args[-1])
+
+        # No hyprctl registered — subprocess will raise FileNotFoundError
+        # grim should be called without -o
+        fp.register(
+            [picker.grim_path, "-t", "png", fp.any()],
+            callback=copy_test_image,
+        )
+
+        result = picker.capture_full_screen()
+        assert isinstance(result, Image.Image)
 
 
 class TestCaptureRegion:

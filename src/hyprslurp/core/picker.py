@@ -4,6 +4,7 @@ Uses Wayland-compatible tools for screen capture:
 - grim: takes screenshots
 - slurp: allows region/point selection
 """
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -40,8 +41,32 @@ class ScreenPicker:
         self.grim_path = grim_path
         self.slurp_path = slurp_path
 
+    def get_focused_output(self) -> Optional[str]:
+        """Get the name of the focused monitor output via hyprctl.
+
+        Returns:
+            Output name (e.g. "eDP-1", "DP-3"), or None if detection fails.
+        """
+        try:
+            result = subprocess.run(
+                ["hyprctl", "monitors", "-j"],
+                capture_output=True,
+                text=True,
+            )
+            if result.returncode == 0:
+                for mon in json.loads(result.stdout):
+                    if mon.get("focused", False):
+                        return mon.get("name")
+        except Exception:
+            pass
+        return None
+
     def capture_full_screen(self) -> Image.Image:
-        """Capture the entire screen.
+        """Capture the focused monitor's screen.
+
+        On multi-monitor setups, grim without -o captures all monitors
+        stitched into one image. The picker can only display one monitor,
+        so we must capture only the focused output.
 
         Returns:
             PIL Image of the screen.
@@ -53,8 +78,14 @@ class ScreenPicker:
             temp_path = f.name
 
         try:
+            cmd = [self.grim_path]
+            output = self.get_focused_output()
+            if output:
+                cmd.extend(["-o", output])
+            cmd.extend(["-t", "png", temp_path])
+
             result = subprocess.run(
-                [self.grim_path, "-t", "png", temp_path],
+                cmd,
                 capture_output=True,
                 text=True,
             )
