@@ -5,6 +5,7 @@ A GTK4 color picker for Wayland with magnifier, designed for Hyprland/Omarchy.
 ## Features
 
 - Fullscreen color picker with real-time magnifier overlay
+- Multi-monitor support (captures the focused monitor)
 - HiDPI display support (auto-detects scale factor)
 - Multiple color formats: Hex, RGB, HSL, HSV, CMYK
 - Color history (recent picks saved)
@@ -71,7 +72,10 @@ hyprslurp -pq
 Add a keybinding to `~/.config/hypr/hyprland.conf`:
 
 ```conf
-# Pick color and show window
+# Pick color and quit immediately
+bind = $mainMod SHIFT, C, exec, hyprslurp -pq
+
+# Pick color and show window with history
 bind = $mainMod SHIFT, C, exec, hyprslurp --pick
 ```
 
@@ -91,7 +95,7 @@ Settings are stored in `~/.config/hyprslurp/settings.json`:
 
 ## How It Works
 
-1. Takes a fullscreen screenshot using `grim`
+1. Detects the focused monitor and takes a screenshot using `grim`
 2. Displays it fullscreen with a magnifier overlay following the cursor
 3. Click to pick a color, Escape to cancel
 4. Color is copied to clipboard and saved to history
