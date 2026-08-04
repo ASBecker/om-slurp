@@ -8,6 +8,19 @@ import re
 from dataclasses import dataclass
 from typing import Tuple
 
+# All formats understood by Color.format_as(). Single source of truth
+# for the config validation and the format dropdown.
+FORMATS = (
+    "hex",
+    "hex_no_hash",
+    "rgb",
+    "rgb_float",
+    "rgb_css",
+    "hsl",
+    "hsv",
+    "cmyk",
+)
+
 
 @dataclass(frozen=True)
 class Color:
@@ -40,62 +53,6 @@ class Color:
         g = int(hex_str[2:4], 16)
         b = int(hex_str[4:6], 16)
         return cls(r, g, b)
-
-    @classmethod
-    def from_rgb_float(cls, r: float, g: float, b: float) -> "Color":
-        """Create Color from RGB floats (0.0-1.0)."""
-        return cls(
-            int(round(r * 255)),
-            int(round(g * 255)),
-            int(round(b * 255)),
-        )
-
-    @classmethod
-    def from_hsl(cls, h: float, s: float, l: float) -> "Color":
-        """Create Color from HSL values.
-
-        Args:
-            h: Hue (0-360)
-            s: Saturation (0-100)
-            l: Lightness (0-100)
-        """
-        # Convert to colorsys format (0-1)
-        h_norm = (h % 360) / 360.0
-        s_norm = max(0, min(100, s)) / 100.0
-        l_norm = max(0, min(100, l)) / 100.0
-
-        r, g, b = colorsys.hls_to_rgb(h_norm, l_norm, s_norm)
-        return cls.from_rgb_float(r, g, b)
-
-    @classmethod
-    def from_hsv(cls, h: float, s: float, v: float) -> "Color":
-        """Create Color from HSV values.
-
-        Args:
-            h: Hue (0-360)
-            s: Saturation (0-100)
-            v: Value (0-100)
-        """
-        h_norm = (h % 360) / 360.0
-        s_norm = max(0, min(100, s)) / 100.0
-        v_norm = max(0, min(100, v)) / 100.0
-
-        r, g, b = colorsys.hsv_to_rgb(h_norm, s_norm, v_norm)
-        return cls.from_rgb_float(r, g, b)
-
-    @classmethod
-    def from_cmyk(cls, c: float, m: float, y: float, k: float) -> "Color":
-        """Create Color from CMYK values (0-100 each)."""
-        c = max(0, min(100, c)) / 100.0
-        m = max(0, min(100, m)) / 100.0
-        y = max(0, min(100, y)) / 100.0
-        k = max(0, min(100, k)) / 100.0
-
-        r = 255 * (1 - c) * (1 - k)
-        g = 255 * (1 - m) * (1 - k)
-        b = 255 * (1 - y) * (1 - k)
-
-        return cls(int(round(r)), int(round(g)), int(round(b)))
 
     # Conversion properties
 

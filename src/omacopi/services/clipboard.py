@@ -39,14 +39,14 @@ class ClipboardService:
             True if successful, False otherwise.
         """
         try:
-            # Use Popen to avoid blocking - wl-copy will persist in background
-            process = subprocess.Popen(
+            # Use Popen to avoid blocking - wl-copy persists in the
+            # background to keep holding the clipboard offer
+            subprocess.Popen(
                 [self.wl_copy_path, text],
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
-            # Don't wait for it - wl-copy holds clipboard in background
             return True
         except FileNotFoundError:
             return False

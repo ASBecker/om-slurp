@@ -1,1 +1,1 @@
-"""Tests for hyprslurp."""
+"""Tests for omacopi."""

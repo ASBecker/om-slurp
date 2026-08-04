@@ -10,30 +10,9 @@ gi.require_version('Gtk', '4.0')
 from gi.repository import Gtk, Gdk, GLib, GdkPixbuf
 
 from PIL import Image
-from typing import Optional, Callable
-import subprocess
-import json
+from typing import Callable
 
-
-def get_display_scale() -> float:
-    """Get the display scale factor from Hyprland."""
-    try:
-        result = subprocess.run(
-            ["hyprctl", "monitors", "-j"],
-            capture_output=True,
-            text=True,
-        )
-        if result.returncode == 0:
-            monitors = json.loads(result.stdout)
-            for mon in monitors:
-                if mon.get("focused", False):
-                    return float(mon.get("scale", 1.0))
-            # Return first monitor's scale if none focused
-            if monitors:
-                return float(monitors[0].get("scale", 1.0))
-    except Exception:
-        pass
-    return 1.0
+from ..core.picker import pixel_rgb
 
 
 class PickerWindow(Gtk.Window):
@@ -54,6 +33,7 @@ class PickerWindow(Gtk.Window):
         on_cancel: Callable[["PickerWindow"], None],
         zoom: int = 8,
         grid_size: int = 11,
+        scale_factor: float = 1.0,
         **kwargs
     ):
         """Initialize picker window.
@@ -64,6 +44,7 @@ class PickerWindow(Gtk.Window):
             on_cancel: Callback when picking is cancelled.
             zoom: Magnifier zoom level.
             grid_size: Magnifier grid size (must be odd).
+            scale_factor: Display scale of the captured monitor (HiDPI).
             **kwargs: Additional Gtk.Window arguments.
         """
         super().__init__(**kwargs)
@@ -73,13 +54,11 @@ class PickerWindow(Gtk.Window):
         self.on_cancel_callback = on_cancel
         self.zoom = zoom
         self.grid_size = grid_size
-
-        # Get display scale factor for HiDPI handling
-        self.scale_factor = get_display_scale()
+        self.scale_factor = scale_factor
 
         # Calculate logical dimensions
-        self.logical_width = int(screenshot.width / self.scale_factor)
-        self.logical_height = int(screenshot.height / self.scale_factor)
+        self.logical_width = round(screenshot.width / self.scale_factor)
+        self.logical_height = round(screenshot.height / self.scale_factor)
 
         # Current cursor position (in NATIVE coordinates for pixel sampling)
         self.cursor_x = 0
@@ -116,8 +95,9 @@ class PickerWindow(Gtk.Window):
         motion_ctrl.connect("motion", self._on_motion)
         self.add_controller(motion_ctrl)
 
-        # Click handling
+        # Click handling (all buttons: left picks, right cancels)
         click_ctrl = Gtk.GestureClick.new()
+        click_ctrl.set_button(0)
         click_ctrl.connect("pressed", self._on_click)
         self.add_controller(click_ctrl)
 
@@ -132,12 +112,13 @@ class PickerWindow(Gtk.Window):
         if pil_image.mode != "RGB":
             pil_image = pil_image.convert("RGB")
 
-        # Save to bytes
+        # new_from_bytes copies via GLib.Bytes; new_from_data would keep a
+        # raw pointer into a Python buffer the GC is free to collect.
         data = pil_image.tobytes()
         w, h = pil_image.size
 
-        return GdkPixbuf.Pixbuf.new_from_data(
-            data,
+        return GdkPixbuf.Pixbuf.new_from_bytes(
+            GLib.Bytes.new(data),
             GdkPixbuf.Colorspace.RGB,
             False,  # no alpha
             8,      # bits per sample
@@ -151,9 +132,10 @@ class PickerWindow(Gtk.Window):
         self.cursor_logical_x = int(x)
         self.cursor_logical_y = int(y)
 
-        # Convert to native coordinates for pixel sampling
-        native_x = int(x * self.scale_factor)
-        native_y = int(y * self.scale_factor)
+        # Convert to native coordinates for pixel sampling (round, don't
+        # truncate — matters on fractional scales like 1.25)
+        native_x = round(x * self.scale_factor)
+        native_y = round(y * self.scale_factor)
 
         # Clamp to image bounds
         self.cursor_x = max(0, min(native_x, self.screenshot.width - 1))
@@ -162,9 +144,16 @@ class PickerWindow(Gtk.Window):
         self.drawing_area.queue_draw()
 
     def _on_click(self, gesture, n_press, x, y):
-        """Handle mouse click - pick color at native coordinates."""
-        native_x = int(x * self.scale_factor)
-        native_y = int(y * self.scale_factor)
+        """Handle mouse click - left picks, right cancels."""
+        button = gesture.get_current_button()
+        if button == Gdk.BUTTON_SECONDARY:
+            self.on_cancel_callback(self)
+            return
+        if button != Gdk.BUTTON_PRIMARY:
+            return
+
+        native_x = round(x * self.scale_factor)
+        native_y = round(y * self.scale_factor)
 
         px = max(0, min(native_x, self.screenshot.width - 1))
         py = max(0, min(native_y, self.screenshot.height - 1))
@@ -223,11 +212,9 @@ class PickerWindow(Gtk.Window):
         # Get center pixel color for the preview bar
         center_r, center_g, center_b = 128, 128, 128
         if 0 <= self.cursor_x < self.screenshot.width and 0 <= self.cursor_y < self.screenshot.height:
-            pixel = self.screenshot.getpixel((self.cursor_x, self.cursor_y))
-            if isinstance(pixel, int):
-                center_r, center_g, center_b = pixel, pixel, pixel
-            else:
-                center_r, center_g, center_b = pixel[0], pixel[1], pixel[2]
+            center_r, center_g, center_b = pixel_rgb(
+                self.screenshot.getpixel((self.cursor_x, self.cursor_y))
+            )
 
         # Draw magnified pixels - sample from NATIVE resolution screenshot
         for dy in range(-half, half + 1):
@@ -238,11 +225,7 @@ class PickerWindow(Gtk.Window):
 
                 # Get pixel color from native screenshot
                 if 0 <= px < self.screenshot.width and 0 <= py < self.screenshot.height:
-                    pixel = self.screenshot.getpixel((px, py))
-                    if isinstance(pixel, int):
-                        r, g, b = pixel, pixel, pixel
-                    else:
-                        r, g, b = pixel[0], pixel[1], pixel[2]
+                    r, g, b = pixel_rgb(self.screenshot.getpixel((px, py)))
                 else:
                     r, g, b = 64, 64, 64
 

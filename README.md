@@ -1,6 +1,9 @@
-# hyprslurp
+# Omacopi
 
 A GTK4 color picker for Wayland with magnifier, designed for Hyprland/Omarchy.
+
+> Formerly known as **hyprslurp**. Settings from `~/.config/hyprslurp/` are
+> picked up automatically the first time Omacopi runs.
 
 ## Features
 
@@ -32,8 +35,8 @@ sudo pacman -S gtk4 python-gobject grim wl-clipboard python-pillow
 ## Installation
 
 ```bash
-git clone https://github.com/ASBecker/hyprslurp.git
-cd hyprslurp
+git clone https://github.com/ASBecker/omacopi.git
+cd omacopi
 
 # Install system-wide (recommended)
 pipx install .
@@ -45,19 +48,19 @@ uv tool install .
 uv sync
 ```
 
-This installs `hyprslurp` to `~/.local/bin/`. Make sure it's in your `$PATH`.
+This installs `omacopi` to `~/.local/bin/`. Make sure it's in your `$PATH`.
 
 ## Usage
 
 ```bash
 # Launch with GUI
-hyprslurp
+omacopi
 
 # Pick color and show window
-hyprslurp --pick
+omacopi --pick
 
 # Pick color and quit immediately
-hyprslurp -pq
+omacopi -pq
 ```
 
 ### Command Line Options
@@ -67,21 +70,23 @@ hyprslurp -pq
 | `--pick` | `-p` | Start picking immediately |
 | `--quit` | `-q` | Quit after picking (use with --pick) |
 
+While picking: left-click picks, right-click or Escape cancels.
+
 ## Hyprland Configuration
 
-Add a keybinding to `~/.config/hypr/hyprland.conf`:
+Add a keybinding to `~/.config/hypr/hyprland.conf` (pick one):
 
 ```conf
 # Pick color and quit immediately
-bind = $mainMod SHIFT, C, exec, hyprslurp -pq
+bind = $mainMod SHIFT, C, exec, omacopi -pq
 
-# Pick color and show window with history
-bind = $mainMod SHIFT, C, exec, hyprslurp --pick
+# Or: pick color and show window with history
+# bind = $mainMod SHIFT, C, exec, omacopi --pick
 ```
 
 ## Configuration
 
-Settings are stored in `~/.config/hyprslurp/settings.json`:
+Settings are stored in `~/.config/omacopi/settings.json`:
 
 ```json
 {

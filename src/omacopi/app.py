@@ -1,4 +1,4 @@
-"""GTK4 Application class for hyprslurp."""
+"""GTK4 Application class for omacopi."""
 import sys
 
 import gi
@@ -11,12 +11,12 @@ from .core.picker import ScreenPicker
 from .services.clipboard import ClipboardService
 
 
-class HyprslurpApplication(Gtk.Application):
-    """Main GTK4 application for hyprslurp color picker."""
+class OmacopiApplication(Gtk.Application):
+    """Main GTK4 application for omacopi color picker."""
 
     def __init__(self):
         super().__init__(
-            application_id="com.github.anton.hyprslurp",
+            application_id="com.github.asbecker.omacopi",
             flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE,
         )
 
@@ -31,6 +31,7 @@ class HyprslurpApplication(Gtk.Application):
         self.picker_window = None
         self._pick_mode = False  # --pick command line mode
         self._quit_after_pick = False  # --quit flag
+        self._holding = False  # app hold while picking without a window
 
         # Command line options
         self.add_main_option(
@@ -83,13 +84,13 @@ class HyprslurpApplication(Gtk.Application):
         options = command_line.get_options_dict()
 
         if options.contains("pick"):
-            # Pick mode: pick immediately
+            # Pick mode: pick immediately, without building the main window
+            # (it would flash on screen just to be hidden again).
             self._pick_mode = True
             self._quit_after_pick = options.contains("quit")
-            self.activate()
-            # Hide main window in pick mode
-            if self.win:
-                self.win.hide()
+            # Keep the app alive until the picker window is presented
+            self.hold()
+            self._holding = True
             GLib.idle_add(self._start_pick)
         else:
             self.activate()
@@ -101,11 +102,30 @@ class HyprslurpApplication(Gtk.Application):
         self._on_pick(None, None)
         return False
 
+    def _release_hold(self):
+        """Drop the command-line hold once a window keeps the app alive."""
+        if self._holding:
+            self._holding = False
+            self.release()
+
+    def _show_main_window(self):
+        """Create the main window if needed and present it."""
+        if not self.win:
+            self.activate()
+        else:
+            self.win.set_visible(True)
+            self.win.present()
+        self._release_hold()
+
     def _on_pick(self, action, param):
         """Handle pick action - show fullscreen picker with magnifier."""
         try:
-            # Take screenshot first
-            screenshot = self.picker.capture_full_screen()
+            # One hyprctl call gives both the output to capture and its scale
+            monitor = self.picker.get_focused_monitor()
+            output = monitor.get("name") if monitor else None
+            scale = float(monitor.get("scale", 1.0)) if monitor else 1.0
+
+            screenshot = self.picker.capture_full_screen(output)
 
             # Hide main window during pick
             if self.win:
@@ -120,6 +140,7 @@ class HyprslurpApplication(Gtk.Application):
                 on_cancel=self._on_pick_cancelled,
                 zoom=self.config.magnifier_zoom,
                 grid_size=self.config.magnifier_size,
+                scale_factor=scale,
                 application=self,
             )
             self.picker_window.present()
@@ -128,9 +149,10 @@ class HyprslurpApplication(Gtk.Application):
             print(f"Error starting picker: {e}", file=sys.stderr)
             import traceback
             traceback.print_exc()
-            # Show main window again on error
-            if self.win:
-                self.win.present()
+            if self._pick_mode and self._quit_after_pick:
+                self.quit()
+            else:
+                self._show_main_window()
 
     def _on_color_picked(self, picker_window, x: int, y: int):
         """Handle color pick from picker window."""
@@ -150,27 +172,22 @@ class HyprslurpApplication(Gtk.Application):
             if self.config.auto_copy:
                 self.clipboard.copy_color(color, self.config.default_format)
 
-            # Update main window
-            if self.win:
-                self.win.set_current_color(color)
-
             # In pick mode with -q flag, quit after brief delay
             if self._pick_mode and self._quit_after_pick:
                 print(f"Picked: {color.format_as(self.config.default_format)}")
                 GLib.timeout_add(100, self.quit)
             else:
-                # Show main window
-                if self.win:
-                    self.win.set_visible(True)
-                    self.win.present()
+                self._show_main_window()
+                self.win.set_current_color(color)
 
         except Exception as e:
             print(f"Error picking color: {e}", file=sys.stderr)
             import traceback
             traceback.print_exc()
-            if self.win:
-                self.win.set_visible(True)
-                self.win.present()
+            if self._pick_mode and self._quit_after_pick:
+                self.quit()
+            else:
+                self._show_main_window()
 
     def _on_pick_cancelled(self, picker_window):
         """Handle pick cancellation."""
@@ -180,10 +197,8 @@ class HyprslurpApplication(Gtk.Application):
         if self._pick_mode and self._quit_after_pick:
             # Quit if in pick mode with -q flag
             self.quit()
-        elif self.win:
-            # Show main window
-            self.win.set_visible(True)
-            self.win.present()
+        else:
+            self._show_main_window()
 
     def set_format(self, fmt: str):
         """Change the default color format."""

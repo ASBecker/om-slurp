@@ -3,7 +3,7 @@ import pytest
 import json
 from pathlib import Path
 
-from hyprslurp.core.config import Config
+from omacopi.core.config import Config
 
 
 @pytest.fixture
@@ -170,41 +170,42 @@ class TestAvailableFormats:
         assert "hsl" in config.available_formats
 
 
-class TestValidation:
-    """Test configuration validation."""
+class TestLoadRobustness:
+    """Loading a damaged or foreign config must not lose user data."""
 
-    def test_valid_config(self):
-        """Test that default config is valid."""
-        config = Config()
-        errors = config.validate()
-        assert errors == []
+    def test_unknown_keys_are_ignored(self, config_path):
+        """A stray key must not reset the whole config (and its history)."""
+        config_path.write_text(json.dumps({
+            "default_format": "rgb",
+            "recent_colors": ["#FF0000"],
+            "some_future_setting": 42,
+        }))
 
-    def test_invalid_format(self):
-        """Test detection of invalid format."""
-        config = Config(default_format="invalid")
-        errors = config.validate()
-        assert any("default_format" in e for e in errors)
+        config = Config.load(config_path)
 
-    def test_zoom_too_low(self):
-        """Test detection of too low zoom."""
-        config = Config(magnifier_zoom=0)
-        errors = config.validate()
-        assert any("magnifier_zoom" in e for e in errors)
+        assert config.default_format == "rgb"
+        assert config.recent_colors == ["#FF0000"]
 
-    def test_zoom_too_high(self):
-        """Test detection of too high zoom."""
-        config = Config(magnifier_zoom=100)
-        errors = config.validate()
-        assert any("magnifier_zoom" in e for e in errors)
+    def test_invalid_format_falls_back(self, config_path):
+        config_path.write_text(json.dumps({"default_format": "bogus"}))
+        assert Config.load(config_path).default_format == "hex"
 
-    def test_size_must_be_odd(self):
-        """Test detection of even magnifier size."""
-        config = Config(magnifier_size=10)
-        errors = config.validate()
-        assert any("odd" in e for e in errors)
+    def test_zoom_is_clamped(self, config_path):
+        config_path.write_text(json.dumps({"magnifier_zoom": 1000}))
+        assert Config.load(config_path).magnifier_zoom == 32
 
-    def test_size_too_small(self):
-        """Test detection of too small size."""
-        config = Config(magnifier_size=1)
-        errors = config.validate()
-        assert any("magnifier_size" in e for e in errors)
+    def test_zoom_wrong_type_falls_back(self, config_path):
+        config_path.write_text(json.dumps({"magnifier_zoom": "big"}))
+        assert Config.load(config_path).magnifier_zoom == 8
+
+    def test_even_size_is_made_odd(self, config_path):
+        config_path.write_text(json.dumps({"magnifier_size": 10}))
+        assert Config.load(config_path).magnifier_size == 11
+
+    def test_non_list_recent_colors_reset(self, config_path):
+        config_path.write_text(json.dumps({"recent_colors": "oops"}))
+        assert Config.load(config_path).recent_colors == []
+
+    def test_non_dict_json_returns_defaults(self, config_path):
+        config_path.write_text(json.dumps(["not", "a", "dict"]))
+        assert Config.load(config_path).default_format == "hex"

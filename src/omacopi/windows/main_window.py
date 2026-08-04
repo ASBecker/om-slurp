@@ -3,7 +3,7 @@ import gi
 gi.require_version('Gtk', '4.0')
 from gi.repository import Gtk, Gdk, Pango
 
-from ..core.color import Color
+from ..core.color import Color, FORMATS
 
 
 class MainWindow(Gtk.ApplicationWindow):
@@ -12,7 +12,7 @@ class MainWindow(Gtk.ApplicationWindow):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
 
-        self.set_title("hyprslurp")
+        self.set_title("Omacopi")
         self.set_default_size(350, 400)
 
         self._setup_ui()
@@ -59,9 +59,7 @@ class MainWindow(Gtk.ApplicationWindow):
         format_label = Gtk.Label(label="Format:")
         format_box.append(format_label)
 
-        self.format_dropdown = Gtk.DropDown.new_from_strings([
-            "hex", "hex_no_hash", "rgb", "rgb_css", "hsl", "hsv", "cmyk"
-        ])
+        self.format_dropdown = Gtk.DropDown.new_from_strings(list(FORMATS))
         self.format_dropdown.set_hexpand(True)
         self.format_dropdown.connect("notify::selected", self._on_format_changed)
         format_box.append(self.format_dropdown)
@@ -123,9 +121,8 @@ class MainWindow(Gtk.ApplicationWindow):
         if not app:
             return
 
-        formats = ["hex", "hex_no_hash", "rgb", "rgb_css", "hsl", "hsv", "cmyk"]
         try:
-            idx = formats.index(app.config.default_format)
+            idx = FORMATS.index(app.config.default_format)
             self.format_dropdown.set_selected(idx)
         except ValueError:
             self.format_dropdown.set_selected(0)
@@ -136,10 +133,9 @@ class MainWindow(Gtk.ApplicationWindow):
         if not app:
             return
 
-        formats = ["hex", "hex_no_hash", "rgb", "rgb_css", "hsl", "hsv", "cmyk"]
         selected = dropdown.get_selected()
-        if 0 <= selected < len(formats):
-            app.set_format(formats[selected])
+        if 0 <= selected < len(FORMATS):
+            app.set_format(FORMATS[selected])
             self._update_color_label()
 
     def _on_copy_clicked(self, button):
@@ -204,7 +200,7 @@ class MainWindow(Gtk.ApplicationWindow):
         swatch.set_draw_func(draw)
 
         # Store color for retrieval on activation
-        swatch._hyprslurp_color = color
+        swatch._omacopi_color = color
         return swatch
 
     def _on_recent_color_activated(self, flowbox, child):
@@ -215,8 +211,8 @@ class MainWindow(Gtk.ApplicationWindow):
 
         # Get the drawing area from the flow box child
         swatch = child.get_child()
-        if hasattr(swatch, '_hyprslurp_color'):
-            color = swatch._hyprslurp_color
+        if hasattr(swatch, '_omacopi_color'):
+            color = swatch._omacopi_color
             app.current_color = color
             self.set_current_color(color)
             if app.config.auto_copy:

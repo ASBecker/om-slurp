@@ -1,6 +1,6 @@
 """Tests for the Color class."""
 import pytest
-from hyprslurp.core.color import Color
+from omacopi.core.color import Color
 
 
 class TestColorCreation:
@@ -70,25 +70,6 @@ class TestFromHex:
             Color.from_hex("#GGGGGG")
 
 
-class TestFromRgbFloat:
-    """Test Color.from_rgb_float() factory method."""
-
-    def test_full_values(self):
-        c = Color.from_rgb_float(1.0, 0.5, 0.0)
-        assert c.r == 255
-        assert c.g == 128
-        assert c.b == 0
-
-    def test_zero_values(self):
-        c = Color.from_rgb_float(0.0, 0.0, 0.0)
-        assert c.rgb_tuple == (0, 0, 0)
-
-    def test_rounding(self):
-        # 0.502 * 255 = 128.01, should round to 128
-        c = Color.from_rgb_float(0.502, 0.502, 0.502)
-        assert c.rgb_tuple == (128, 128, 128)
-
-
 class TestHexConversion:
     """Test RGB to Hex conversion."""
 
@@ -145,17 +126,6 @@ class TestHslConversion:
         assert s == pytest.approx(expected_hsl[1], abs=0.5)
         assert l == pytest.approx(expected_hsl[2], abs=0.5)
 
-    def test_hsl_roundtrip(self):
-        """HSL -> RGB -> HSL should preserve values for chromatic colors."""
-        original = Color(200, 100, 50)
-        h, s, l = original.hsl
-        restored = Color.from_hsl(h, s, l)
-        # Allow 1 unit tolerance due to rounding
-        assert abs(original.r - restored.r) <= 1
-        assert abs(original.g - restored.g) <= 1
-        assert abs(original.b - restored.b) <= 1
-
-
 class TestHsvConversion:
     """Test RGB <-> HSV conversion."""
 
@@ -176,16 +146,6 @@ class TestHsvConversion:
         assert s == pytest.approx(expected_hsv[1], abs=0.5)
         assert v == pytest.approx(expected_hsv[2], abs=0.5)
 
-    def test_hsv_roundtrip(self):
-        """HSV -> RGB -> HSV should preserve values."""
-        original = Color(200, 100, 50)
-        h, s, v = original.hsv
-        restored = Color.from_hsv(h, s, v)
-        assert abs(original.r - restored.r) <= 1
-        assert abs(original.g - restored.g) <= 1
-        assert abs(original.b - restored.b) <= 1
-
-
 class TestCmykConversion:
     """Test RGB <-> CMYK conversion."""
 
@@ -205,16 +165,6 @@ class TestCmykConversion:
         assert cmyk[1] == pytest.approx(expected_cmyk[1], abs=0.5)
         assert cmyk[2] == pytest.approx(expected_cmyk[2], abs=0.5)
         assert cmyk[3] == pytest.approx(expected_cmyk[3], abs=0.5)
-
-    def test_cmyk_roundtrip(self):
-        """CMYK -> RGB -> CMYK should preserve values approximately."""
-        original = Color(200, 100, 50)
-        c, m, y, k = original.cmyk
-        restored = Color.from_cmyk(c, m, y, k)
-        assert abs(original.r - restored.r) <= 1
-        assert abs(original.g - restored.g) <= 1
-        assert abs(original.b - restored.b) <= 1
-
 
 class TestFormatAs:
     """Test format_as() output strings."""
