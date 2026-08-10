@@ -4,10 +4,6 @@ A color picker with magnifier for Hyprland/Omarchy, built with C++ and Qt
 Quick — in the same style as the Omarchy Quattro apps (Omacalc, Omawrite,
 Omacut).
 
-> Formerly a Python/GTK4 app, and before that known as **hyprslurp**.
-> Settings from `~/.config/omacopi/` (or the old `~/.config/hyprslurp/`)
-> are picked up automatically.
-
 ## Features
 
 - Fullscreen color picker with real-time magnifier overlay
@@ -118,9 +114,6 @@ Settings are stored in `~/.config/omacopi/settings.json`:
 ./bin/build   # build the app into build/
 ./bin/test    # build and run the unit tests
 ```
-
-The previous Python/GTK4 implementation still lives in `src/omacopi/`
-for reference and will be removed once the C++ port has proven itself.
 
 ## License
 
