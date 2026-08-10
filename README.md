@@ -1,35 +1,35 @@
 # Omacopi
 
-A GTK4 color picker for Wayland with magnifier, designed for Hyprland/Omarchy.
+A color picker with magnifier for Hyprland/Omarchy, built with C++ and Qt
+Quick — in the same style as the Omarchy Quattro apps (Omacalc, Omawrite,
+Omacut).
 
-> Formerly known as **hyprslurp**. Settings from `~/.config/hyprslurp/` are
-> picked up automatically the first time Omacopi runs.
+> Formerly a Python/GTK4 app, and before that known as **hyprslurp**.
+> Settings from `~/.config/omacopi/` (or the old `~/.config/hyprslurp/`)
+> are picked up automatically.
 
 ## Features
 
 - Fullscreen color picker with real-time magnifier overlay
 - Multi-monitor support (captures the focused monitor)
-- HiDPI display support (auto-detects scale factor)
+- HiDPI display support (including fractional scales)
 - Multiple color formats: Hex, RGB, HSL, HSV, CMYK
 - Color history (recent picks saved)
-- Auto-copy to clipboard via wl-copy
-- Keyboard shortcut friendly
+- Auto-copy to clipboard
+- Syncs with Omarchy themes live (`colors.toml`), light/dark aware
+- No GTK, no grim, no wl-clipboard: talks Wayland and Hyprland directly
 
 ## Requirements
 
-**System packages:**
-- GTK4
-- grim (Wayland screenshot)
-- wl-clipboard (wl-copy)
-
-**Python:**
-- Python 3.11+
-- PyGObject
-- Pillow
+- Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-wayland`)
+- `wayland` (libwayland-client)
+- A compositor with `zwlr_screencopy_v1` and `zwlr_data_control_v1`
+  support (Hyprland, and wlroots compositors in general)
+- `wayland` and `wayland-scanner` at build time
 
 On Arch Linux:
 ```bash
-sudo pacman -S gtk4 python-gobject grim wl-clipboard python-pillow
+sudo pacman -S qt6-base qt6-declarative qt6-wayland wayland
 ```
 
 ## Installation
@@ -38,17 +38,15 @@ sudo pacman -S gtk4 python-gobject grim wl-clipboard python-pillow
 git clone https://github.com/ASBecker/omacopi.git
 cd omacopi
 
-# Install system-wide (recommended)
-pipx install .
+# Build
+./bin/build
 
-# Or with uv
-uv tool install .
+# Install the binary
+sudo install -Dm755 build/omacopi /usr/local/bin/omacopi
 
-# Or for development
-uv sync
+# Or build an Arch package
+cd pkgbuild && makepkg -si
 ```
-
-This installs `omacopi` to `~/.local/bin/`. Make sure it's in your `$PATH`.
 
 ## Usage
 
@@ -56,28 +54,18 @@ This installs `omacopi` to `~/.local/bin/`. Make sure it's in your `$PATH`.
 # Launch with GUI
 omacopi
 
-# Pick color and show window
-omacopi --pick
-
-# Pick color and quit immediately
+# Pick a color, print it, copy it, and exit
 omacopi -pq
+
+# Pick a color and show the window with history
+omacopi --pick
 ```
 
-### Command Line Options
+In the picker: move the mouse to aim, left-click to pick, right-click or
+Escape to cancel.
 
-| Option | Short | Description |
-|--------|-------|-------------|
-| `--pick` | `-p` | Start picking immediately |
-| `--quit` | `-q` | Quit after picking (use with --pick) |
-
-While picking: left-click picks, right-click or Escape cancels.
-
-## Hyprland Configuration
-
-Add a keybinding to `~/.config/hypr/hyprland.conf` (pick one):
-
+Hyprland keybinding example:
 ```conf
-# Pick color and quit immediately
 bind = $mainMod SHIFT, C, exec, omacopi -pq
 
 # Or: pick color and show window with history
@@ -100,11 +88,30 @@ Settings are stored in `~/.config/omacopi/settings.json`:
 
 ## How It Works
 
-1. Detects the focused monitor and takes a screenshot using `grim`
-2. Displays it fullscreen with a magnifier overlay following the cursor
-3. Click to pick a color, Escape to cancel
-4. Color is copied to clipboard and saved to history
+1. Asks Hyprland (IPC socket) which monitor has focus
+2. Captures that monitor at native resolution via `zwlr_screencopy_v1` —
+   raw pixels, no PNG round-trip
+3. Displays it fullscreen with a magnifier overlay following the cursor
+4. Click to pick; the color goes to the clipboard through
+   `zwlr_data_control_v1` (a tiny forked holder process keeps the
+   clipboard alive after exit, like `wl-copy` does)
+5. The UI colors follow the active Omarchy theme
+   (`~/.local/state/omarchy/current/theme/colors.toml`) and update live
+
+## Development
+
+```bash
+./bin/build   # build the app into build/
+./bin/test    # build and run the unit tests
+```
+
+The previous Python/GTK4 implementation still lives in `src/omacopi/`
+for reference and will be removed once the C++ port has proven itself.
 
 ## License
 
 MIT License - see [LICENSE](LICENSE) for details.
+`src/systemtheme.*` is adapted from
+[Omacalc](https://github.com/omacom-io/omacalc) (MIT, see
+[LICENSE-omacalc](LICENSE-omacalc)). The iA Writer Mono S fonts are
+under the SIL OFL (see [fonts/OFL.txt](fonts/OFL.txt)).

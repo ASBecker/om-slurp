@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Omacopi
+Comment=Color picker with magnifier for Hyprland/Omarchy
+Exec=omacopi
+Icon=omacopi
+Terminal=false
+Categories=Graphics;Utility;
+Keywords=color;picker;eyedropper;colour;
+StartupWMClass=omacopi

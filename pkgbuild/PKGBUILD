@@ -1,0 +1,32 @@
+# Maintainer: Anton Becker
+pkgname=omacopi
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Color picker with magnifier for Hyprland/Omarchy, built with Qt Quick'
+arch=('x86_64')
+url='https://github.com/ASBecker/omacopi'
+license=('MIT')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'wayland' 'xdg-desktop-portal')
+makedepends=('gcc' 'make' 'qt6-base' 'qt6-declarative' 'wayland')
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+check() {
+  cd "$startdir/.."
+  ./bin/test
+}
+
+package() {
+  cd "$startdir/.."
+  /usr/bin/install -Dm755 build/omacopi "$pkgdir/usr/bin/omacopi"
+  /usr/bin/install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  /usr/bin/install -Dm644 LICENSE-omacalc "$pkgdir/usr/share/licenses/$pkgname/LICENSE-omacalc"
+  /usr/bin/install -Dm644 fonts/OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL.txt"
+  /usr/bin/install -Dm644 "$startdir/omacopi.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/omacopi.svg"
+  /usr/bin/install -Dm644 "$startdir/omacopi.desktop" "$pkgdir/usr/share/applications/omacopi.desktop"
+}

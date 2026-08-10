@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/">
+        <file>Main.qml</file>
+    </qresource>
+    <qresource prefix="/fonts">
+        <file alias="iAWriterMonoS-Regular.ttf">../fonts/iAWriterMonoS-Regular.ttf</file>
+        <file alias="iAWriterMonoS-Bold.ttf">../fonts/iAWriterMonoS-Bold.ttf</file>
+    </qresource>
+</RCC>
