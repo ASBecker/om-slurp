@@ -4,12 +4,13 @@ CONFIG += c++17 release
 TARGET = omacopi
 TEMPLATE = app
 
-LIBS += -lwayland-client
+LIBS += -lwayland-client -lLayerShellQtInterface
 
 HEADERS += \
     src/backend.h \
     src/color.h \
     src/hyprland.h \
+    src/layershell.h \
     src/pickeritem.h \
     src/systemtheme.h \
     src/wl/screencopy.h \
@@ -20,6 +21,7 @@ SOURCES += \
     src/backend.cpp \
     src/color.cpp \
     src/hyprland.cpp \
+    src/layershell.cpp \
     src/pickeritem.cpp \
     src/systemtheme.cpp \
     src/wl/screencopy.cpp \

@@ -6,8 +6,8 @@ pkgdesc='Color picker with magnifier for Hyprland/Omarchy, built with Qt Quick'
 arch=('x86_64')
 url='https://github.com/ASBecker/omacopi'
 license=('MIT')
-depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'wayland' 'xdg-desktop-portal')
-makedepends=('gcc' 'make' 'qt6-base' 'qt6-declarative' 'wayland')
+depends=('qt6-base' 'qt6-declarative' 'qt6-wayland' 'wayland' 'layer-shell-qt' 'xdg-desktop-portal')
+makedepends=('gcc' 'make' 'qt6-base' 'qt6-declarative' 'wayland' 'layer-shell-qt')
 source=()
 sha256sums=()
 

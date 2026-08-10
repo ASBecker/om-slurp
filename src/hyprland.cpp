@@ -63,14 +63,36 @@ Monitor focusedMonitor() {
         result.scale = mon.value(QStringLiteral("scale")).toDouble(1.0);
         if (result.scale <= 0)
             result.scale = 1.0;
+        result.x = int(mon.value(QStringLiteral("x")).toDouble());
+        result.y = int(mon.value(QStringLiteral("y")).toDouble());
         result.valid = !result.name.isEmpty();
         break;
     }
     return result;
 }
 
-void addWindowRule(const QString &rule) {
-    request(QStringLiteral("/keyword windowrule ") + rule);
+CursorPos cursorPos() {
+    CursorPos result;
+
+    const QByteArray reply = request(QStringLiteral("j/cursorpos"));
+    if (reply.isEmpty())
+        return result;
+
+    const QJsonDocument doc = QJsonDocument::fromJson(reply);
+    if (!doc.isObject())
+        return result;
+
+    const QJsonObject obj = doc.object();
+    if (!obj.contains(QStringLiteral("x")) || !obj.contains(QStringLiteral("y")))
+        return result;
+    result.x = obj.value(QStringLiteral("x")).toDouble();
+    result.y = obj.value(QStringLiteral("y")).toDouble();
+    result.valid = true;
+    return result;
+}
+
+void addLayerRule(const QString &rule) {
+    request(QStringLiteral("/keyword layerrule ") + rule);
 }
 
 } // namespace omacopi::hyprland

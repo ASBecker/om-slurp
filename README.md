@@ -23,13 +23,15 @@ Omacut).
 
 - Qt 6 (`qt6-base`, `qt6-declarative`, `qt6-wayland`)
 - `wayland` (libwayland-client)
-- A compositor with `zwlr_screencopy_v1` and `zwlr_data_control_v1`
-  support (Hyprland, and wlroots compositors in general)
+- `layer-shell-qt` (flash-free picker overlay)
+- A compositor with `zwlr_screencopy_v1`, `zwlr_data_control_v1` and
+  `zwlr_layer_shell_v1` support (Hyprland, and wlroots compositors in
+  general)
 - `wayland` and `wayland-scanner` at build time
 
 On Arch Linux:
 ```bash
-sudo pacman -S qt6-base qt6-declarative qt6-wayland wayland
+sudo pacman -S qt6-base qt6-declarative qt6-wayland wayland layer-shell-qt
 ```
 
 ## Installation
@@ -72,6 +74,16 @@ bind = $mainMod SHIFT, C, exec, omacopi -pq
 # bind = $mainMod SHIFT, C, exec, omacopi --pick
 ```
 
+Add this rule to your Hyprland config so the picker overlay appears
+without a fade animation (same pattern Omarchy uses for hyprshot):
+```conf
+layerrule = no_anim on, match:namespace ^(omacopi)$
+```
+Omacopi also sets this rule at runtime, but Hyprland 0.56 has a bug:
+dynamically added layer rules are accepted and then never applied, so
+the static rule is required for now. On Hyprland older than ~0.53 the
+rule syntax is `layerrule = noanim, ^(omacopi)$` instead.
+
 ## Configuration
 
 Settings are stored in `~/.config/omacopi/settings.json`:
@@ -91,7 +103,9 @@ Settings are stored in `~/.config/omacopi/settings.json`:
 1. Asks Hyprland (IPC socket) which monitor has focus
 2. Captures that monitor at native resolution via `zwlr_screencopy_v1` —
    raw pixels, no PNG round-trip
-3. Displays it fullscreen with a magnifier overlay following the cursor
+3. Shows the frozen frame on a `wlr-layer-shell` **overlay** surface —
+   it maps with no visible transition and sits above bars and other
+   overlays, so their pixels are pickable too
 4. Click to pick; the color goes to the clipboard through
    `zwlr_data_control_v1` (a tiny forked holder process keeps the
    clipboard alive after exit, like `wl-copy` does)

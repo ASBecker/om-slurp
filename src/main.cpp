@@ -13,6 +13,7 @@
 #include <cstring>
 
 #include "backend.h"
+#include "layershell.h"
 #include "pickeritem.h"
 #include "systemtheme.h"
 
@@ -117,8 +118,11 @@ int main(int argc, char *argv[]) {
     QObject::connect(&backend, &Backend::quitRequested, &app,
                      &QGuiApplication::quit, Qt::QueuedConnection);
 
+    LayerShell layerShell(&app);
+
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
+    engine.rootContext()->setContextProperty(QStringLiteral("layerShell"), &layerShell);
     engine.rootContext()->setContextProperty(QStringLiteral("pickMode"), pickMode);
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) {

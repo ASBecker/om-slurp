@@ -28,10 +28,9 @@ ApplicationWindow {
         return mainWindow.screen
     }
 
-    // The picker window is created fresh for every pick, already in
-    // fullscreen state. Toggling a pre-existing hidden window to
-    // fullscreen leaves the surface without a presented frame on some
-    // Qt/Hyprland combinations — created-as-fullscreen always shows.
+    // The picker window is created fresh for every pick and becomes a
+    // layer-shell overlay surface before it is shown; the layer role
+    // must be attached while the window is still unmapped.
     property var pickerWindow: null
 
     Connections {
@@ -41,6 +40,8 @@ ApplicationWindow {
             mainWindow.pickerWindow = pickerComponent.createObject(null, {
                 screen: mainWindow.findScreen(backend.pickOutputName)
             })
+            layerShell.setupPickerWindow(mainWindow.pickerWindow)
+            mainWindow.pickerWindow.visible = true
         }
         function onPickFinished(showMainWindow) {
             if (mainWindow.pickerWindow) {
@@ -183,16 +184,20 @@ ApplicationWindow {
 
             // No transient parent: Wayland never maps a window whose
             // transient parent is hidden, which it is in pick mode.
+            // Created hidden; onPickStarted attaches the layer-shell
+            // role first and then shows it. The overlay layer surface
+            // is anchored to all output edges, so no fullscreen state.
             transientParent: null
             flags: Qt.FramelessWindowHint
-            visibility: Window.FullScreen
-            visible: true
+            visible: false
             color: "black"
 
             PickerItem {
                 id: pickerItem
                 anchors.fill: parent
                 appBackend: backend
+                Component.onCompleted: moveCursor(backend.pickCursorX,
+                                                  backend.pickCursorY)
             }
 
             MouseArea {

@@ -20,6 +20,8 @@ class Backend : public QObject {
     Q_PROPERTY(int magnifierZoom READ magnifierZoom CONSTANT)
     Q_PROPERTY(int magnifierSize READ magnifierSize CONSTANT)
     Q_PROPERTY(QString pickOutputName READ pickOutputName NOTIFY pickStarted)
+    Q_PROPERTY(qreal pickCursorX READ pickCursorX NOTIFY pickStarted)
+    Q_PROPERTY(qreal pickCursorY READ pickCursorY NOTIFY pickStarted)
     Q_PROPERTY(bool darkMode READ darkMode NOTIFY darkModeChanged)
     Q_PROPERTY(qreal textScale READ textScale NOTIFY textScaleChanged)
     Q_PROPERTY(QString themeBackground READ themeBackground NOTIFY themeColorsChanged)
@@ -53,6 +55,8 @@ public:
     QString pickOutputName() const { return m_pickOutputName; }
     const QImage &screenshot() const { return m_screenshot; }
     double pickScale() const { return m_pickScale; }
+    qreal pickCursorX() const { return m_pickCursorX; }
+    qreal pickCursorY() const { return m_pickCursorY; }
 
     void setQuitAfterPick(bool quit) { m_quitAfterPick = quit; }
 
@@ -111,8 +115,10 @@ private:
     QImage m_screenshot;
     QString m_pickOutputName;
     double m_pickScale = 1.0;
+    qreal m_pickCursorX = 0;
+    qreal m_pickCursorY = 0;
     bool m_quitAfterPick = false;
-    bool m_windowRuleSet = false;
+    bool m_layerRuleSet = false;
 
     // Theme
     bool m_darkMode = true;

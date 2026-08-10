@@ -161,17 +161,32 @@ void Backend::addRecentColor(const QString &hexColor) {
 }
 
 void Backend::startPick() {
-    // The rule stops Hyprland from animating the screenshot overlay in;
-    // it only lives until the compositor reloads its config.
-    if (!m_windowRuleSet) {
-        omacopi::hyprland::addWindowRule(
-            QStringLiteral("noanim, class:^(omacopi)$"));
-        m_windowRuleSet = true;
+    // The rule stops Hyprland from animating the layer surface in, so
+    // the frozen frame appears without any visible transition. The name
+    // matches the layer-shell namespace in LayerShell::setupPickerWindow.
+    // Best-effort only: Hyprland 0.56 accepts the keyword but never
+    // registers dynamic layerrules with its rule engine, so users also
+    // need the static rule documented in the README:
+    //   layerrule = no_anim on, match:namespace ^(omacopi)$
+    if (!m_layerRuleSet) {
+        omacopi::hyprland::addLayerRule(
+            QStringLiteral("no_anim on, match:namespace ^(omacopi)$"));
+        m_layerRuleSet = true;
     }
 
     const omacopi::hyprland::Monitor monitor = omacopi::hyprland::focusedMonitor();
     m_pickOutputName = monitor.valid ? monitor.name : QString();
     m_pickScale = monitor.valid ? monitor.scale : 1.0;
+
+    // Start the magnifier at the real cursor position so the overlay is
+    // complete from its very first frame (no jump on first mouse move).
+    m_pickCursorX = 0;
+    m_pickCursorY = 0;
+    const omacopi::hyprland::CursorPos cursor = omacopi::hyprland::cursorPos();
+    if (monitor.valid && cursor.valid) {
+        m_pickCursorX = cursor.x - monitor.x;
+        m_pickCursorY = cursor.y - monitor.y;
+    }
 
     QString error;
     m_screenshot = omacopi::wl::captureOutput(m_pickOutputName, &error);
