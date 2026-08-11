@@ -32,10 +32,9 @@ class Backend : public QObject {
 public:
     explicit Backend(QObject *parent = nullptr);
 
-    // Config is loaded in the constructor from configPath() (or the
-    // legacy hyprslurp path); pass a path override in tests.
+    // Config is loaded in the constructor from configPath(); pass a
+    // path override in tests.
     static QString configPath();
-    static QString legacyConfigPath();
     void loadConfig(const QString &path);
     void saveConfig(const QString &path = QString()) const;
 

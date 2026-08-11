@@ -47,17 +47,8 @@ QString Backend::configPath() {
     return QDir::homePath() + QStringLiteral("/.config/omacopi/settings.json");
 }
 
-QString Backend::legacyConfigPath() {
-    return QDir::homePath() + QStringLiteral("/.config/hyprslurp/settings.json");
-}
-
 void Backend::loadConfig(const QString &path) {
-    QString effective = path;
-    if (effective.isEmpty()) {
-        effective = configPath();
-        if (!QFile::exists(effective) && QFile::exists(legacyConfigPath()))
-            effective = legacyConfigPath();
-    }
+    const QString effective = path.isEmpty() ? configPath() : path;
 
     QFile file(effective);
     if (!file.open(QIODevice::ReadOnly))

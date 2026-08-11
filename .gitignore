@@ -1,33 +1,10 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
+# Build
 build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
-*.egg-info/
-.installed.cfg
-*.egg
 
-# Virtual environments
-.venv/
-venv/
-ENV/
-
-# uv
-.python-version
-uv.lock
+# makepkg artifacts
+pkgbuild/pkg/
+pkgbuild/src/
+pkgbuild/*.pkg.tar.zst
 
 # IDE
 .idea/
@@ -36,15 +13,6 @@ uv.lock
 *.swo
 *~
 
-# Testing
-.pytest_cache/
-.coverage
-htmlcov/
-.tox/
-
 # OS
 .DS_Store
 Thumbs.db
-
-# Project specific
-*.log
